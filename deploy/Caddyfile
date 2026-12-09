@@ -1,0 +1,28 @@
+# Reverse proxy + automatic HTTPS + static media for ARCP (one app, one domain).
+# Replace "africanrobotplatform.org" below with the real domain (all 3 lines).
+# Needs DNS A records for @ and www pointing at this server, and ports 80/443
+# open. The Node app listens only on 127.0.0.1:3000.
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+africanrobotplatform.org {
+  encode zstd gzip
+
+  # Uploaded media served directly by Caddy — faster than round-tripping
+  # through Node, and still works as a fallback through Node if this is ever
+  # removed (see pages/api/media/[...path].ts).
+  handle_path /media/* {
+    root * /var/www/arcp/media
+    file_server
+  }
+
+  reverse_proxy 127.0.0.1:3000 {
+    # The admin's upload route (pages/api/admin/upload.ts) accepts PDFs up to 20MB.
+    transport http {
+      read_timeout 60s
+    }
+  }
+}
+
+www.africanrobotplatform.org {
+  redir https://africanrobotplatform.org{uri} permanent
+}

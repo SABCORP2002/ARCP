@@ -1,4 +1,3 @@
-import { upload } from "@vercel/blob/client";
 import { useState } from "react";
 
 export default function ImageUploadField({
@@ -19,11 +18,12 @@ export default function ImageUploadField({
     setUploading(true);
     setError(null);
     try {
-      const result = await upload(file.name, file, {
-        access: "public",
-        handleUploadUrl: "/api/admin/upload",
-      });
-      onChange(result.url);
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/admin/upload", { method: "POST", body: formData });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Upload failed");
+      onChange(body.url);
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Upload failed");
     } finally {
@@ -37,7 +37,7 @@ export default function ImageUploadField({
       <span className="mb-1 block font-medium text-textPrimary">{label}</span>
       {value ? (
         // eslint-disable-next-line @next/next/no-img-element -- admin-only preview of an arbitrary uploaded/local asset
-        <img src={value.startsWith("http") ? value : value} alt="" className="mb-2 h-24 w-auto rounded-lg border border-border object-contain" />
+        <img src={value} alt="" className="mb-2 h-24 w-auto rounded-lg border border-border object-contain" />
       ) : null}
       <input
         type="file"

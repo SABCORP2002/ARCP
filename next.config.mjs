@@ -6,7 +6,7 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "frame-ancestors 'none'",
   "form-action 'self' mailto:",
-  "img-src 'self' data: https://flagcdn.com https://*.public.blob.vercel-storage.com",
+  "img-src 'self' data: https://flagcdn.com",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   "script-src 'self' 'unsafe-inline'",
@@ -32,17 +32,18 @@ const nextConfig = {
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
+  async rewrites() {
+    // /media/* is the public URL stored in the database and what the
+    // production reverse proxy (Nginx/Caddy) serves directly as static
+    // files — see deploy/. This rewrite makes the same path work from
+    // `next dev`/`next start` too, routed to the Node fallback handler.
+    return [{ source: "/media/:path*", destination: "/api/media/:path*" }];
+  },
   images: {
     remotePatterns: [
       {
         protocol: 'https',
         hostname: 'flagcdn.com',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: '*.public.blob.vercel-storage.com',
         port: '',
         pathname: '/**',
       },

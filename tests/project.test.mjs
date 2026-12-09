@@ -82,32 +82,29 @@ test("public assets stay within the deployment size budget", () => {
   assert.ok(total < 8 * 1024 * 1024, `public assets total ${Math.round(total / 1024)} KB`);
 });
 
-test("the admin is integrated into this app — no separate CMS, no VPS tooling, no WordPress", () => {
+test("the admin is integrated into this single VPS-deployed app — no separate CMS, no WordPress, no Vercel-only service", () => {
   const publicEnvironment = read(".env.example");
   const dbConnection = read("lib/db-connection.mjs");
   const adminAuth = read("lib/adminAuth.ts");
+  const packageJson = JSON.parse(read("package.json"));
 
-  // Was a separate Payload app + VPS handoff before; now one Next.js app on Vercel.
-  for (const removed of [
-    "cms",
-    "deploy",
-    "DEPLOYMENT.md",
-    "DEPLOYMENT.en.md",
-    "wordpress-import",
-    "wordpress-theme",
-    "scripts/deployment-preflight.mjs",
-    "scripts/deploy.mjs",
-    "scripts/push-backoffice.mjs",
-  ]) {
+  // A separate Payload app existed before; a brief stint on Vercel existed after that.
+  for (const removed of ["cms", "wordpress-import", "wordpress-theme", "scripts/push-backoffice.mjs"]) {
     assert.ok(!fs.existsSync(path.join(root, removed)), `${removed} should no longer exist`);
   }
+  assert.doesNotMatch(read("package.json"), /@vercel\/blob/, "uploads are local disk, not Vercel Blob");
+  assert.ok(!Object.prototype.hasOwnProperty.call(packageJson.dependencies, "@vercel/blob"));
 
   assert.doesNotMatch(publicEnvironment, /\bCMS_API_TOKEN\b/, ".env.example should not reference a separate CMS token");
   assert.doesNotMatch(publicEnvironment, /NEXT_PUBLIC_CMS_API_TOKEN/);
   assert.match(publicEnvironment, /DATABASE_URL=/);
   assert.match(publicEnvironment, /SESSION_SECRET=/);
+  assert.match(publicEnvironment, /MEDIA_DIR=/);
 
-  // Managed Postgres TLS handling, proven against Supabase/Neon/Vercel Postgres.
+  // Managed-Postgres TLS handling stays in place even though the VPS target
+  // normally runs a local, TLS-less Postgres — it only activates for
+  // non-local hosts, so it's a no-op locally and a safety net if a managed
+  // DB is ever used instead.
   assert.match(dbConnection, /sslmode/);
   assert.match(dbConnection, /rejectUnauthorized/);
 
@@ -115,6 +112,40 @@ test("the admin is integrated into this app — no separate CMS, no VPS tooling,
   assert.match(adminAuth, /bcrypt/);
   assert.match(adminAuth, /timingSafeEqual/);
   assert.match(adminAuth, /SESSION_SECRET/);
+});
+
+test("VPS deployment tooling is present for a single systemd service", () => {
+  for (const file of [
+    "DEPLOYMENT-ULTAHOST.md",
+    "SERVER-REQUIREMENTS.md",
+    "DATABASE-SETUP.md",
+    "BACKUP-RESTORE.md",
+    "UPDATE-PROCEDURE.md",
+    "ROLLBACK-PROCEDURE.md",
+    "scripts/deployment-preflight.mjs",
+    "scripts/deploy.mjs",
+    "scripts/backup.sh",
+    "scripts/rollback.sh",
+    "deploy/systemd/arcp.service",
+    "deploy/Caddyfile",
+    "deploy/nginx/arcp.conf.example",
+    "deploy/hestiacp/proxy.nginx",
+  ]) {
+    assert.ok(fs.existsSync(path.join(root, file)), `missing deployment file: ${file}`);
+  }
+
+  // One app, one process — not the old two-service (:3000 + :3001) split.
+  const service = read("deploy/systemd/arcp.service");
+  assert.match(service, /127\.0\.0\.1.*3000/);
+  assert.doesNotMatch(service, /3001/);
+
+  const preflight = read("scripts/deployment-preflight.mjs");
+  assert.match(preflight, /SESSION_SECRET/);
+  assert.match(preflight, /MEDIA_DIR/);
+
+  const deployScript = read("scripts/deploy.mjs");
+  assert.match(deployScript, /db:migrate/);
+  assert.match(deployScript, /db:seed/);
 });
 
 test("the initial seed matches the previous content exactly", () => {

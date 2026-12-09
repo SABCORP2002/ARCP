@@ -1,0 +1,25 @@
+[Unit]
+Description=ARCP (public site + admin)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=arcp
+Group=arcp
+WorkingDirectory=/var/www/arcp
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm run start -- --hostname 127.0.0.1 --port 3000
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGINT
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/www/arcp/media /var/www/arcp/.next
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

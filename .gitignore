@@ -18,14 +18,12 @@ yarn-error.log*
 # local env files (local dev secrets; *.env.example stays tracked)
 .env*
 !.env*.example
-cms/.env*
-!cms/.env*.example
-cms/.next/
-cms/node_modules/
-cms/media/*
-!cms/media/.gitkeep
 
-# vercel
+# uploaded media (persistent on the server disk; not part of the repo)
+/media/*
+!/media/.gitkeep
+
+# vercel (no longer used, but harmless to ignore if present locally)
 .vercel
 
 # typescript
